@@ -1,5 +1,7 @@
 # Notes — Community Library assignment
 
+**Candidate:** Abhayrajj B
+
 **Live links**
 - Supabase project URL: `https://yairmsylxkzqrfkzyxht.supabase.co`
 - Anon (publishable) key: `sb_publishable_E-24csBVrcr9tceU73RbQQ_fHgUigvO`
