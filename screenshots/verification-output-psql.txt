@@ -1,0 +1,17 @@
+Raw psql output, project yairmsylxkzqrfkzyxht, clean run on 7 Dec 2026 (tables dropped first).
+The Supabase SQL Editor does not display RAISE NOTICE output, so the PASS lines were captured with psql.
+
+> psql ... -1 -f migration.sql
+psql:migration.sql:17: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:migration.sql:201: NOTICE:  [1/3] three tables created ....... PASS
+psql:migration.sql:201: NOTICE:  [2/3] eight books seeded ......... PASS
+psql:migration.sql:201: NOTICE:  [3/3] eight loans seeded ......... PASS
+
+> psql ... -1 -f migration_002.sql
+psql:migration_002.sql:271: NOTICE:  [1/7] reservations table created ......... PASS
+psql:migration_002.sql:271: NOTICE:  [2/7] cannot reserve a book on the shelf .. PASS
+psql:migration_002.sql:271: NOTICE:  [3/7] can reserve a book out on loan ...... PASS
+psql:migration_002.sql:271: NOTICE:  [4/7] duplicate open reservation blocked .. PASS
+psql:migration_002.sql:271: NOTICE:  [5/7] return notifies next in queue ....... PASS
+psql:migration_002.sql:271: NOTICE:  [6/7] can reserve again after closing ..... PASS
+psql:migration_002.sql:271: NOTICE:  [7/7] public cannot read reservations ..... PASS

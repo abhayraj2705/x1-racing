@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community Library</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#dde1e6; --accent:#1d4ed8; --bg:#ffffff; --soft:#f5f7fa; --err:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { margin:0 0 4px; font-size:28px; }
+  h2 { margin:40px 0 12px; font-size:20px; }
+  .sub { color:var(--muted); margin:0; }
+  .status { color:var(--muted); font-size:14px; }
+  .error { color:var(--err); background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:6px; }
+  ol.popular { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+  ol.popular li { display:flex; gap:14px; align-items:center; padding:12px 14px; background:var(--soft); border-radius:8px; }
+  .rank { font-weight:700; font-size:22px; color:var(--accent); width:28px; text-align:center; }
+  .book-title { font-weight:600; }
+  .book-author { color:var(--muted); font-size:14px; }
+  .count { margin-left:auto; font-variant-numeric: tabular-nums; color:var(--muted); font-size:14px; white-space:nowrap; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  td.num { font-variant-numeric: tabular-nums; }
+  footer { margin-top:40px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Community Library</h1>
+  <p class="sub">Live data from Supabase. Open this file directly, no server needed.</p>
+
+  <h2>Most popular books</h2>
+  <p class="status" id="popular-status">Loading from the popular-books Edge Function…</p>
+  <ol class="popular" id="popular"></ol>
+
+  <h2>Full catalogue</h2>
+  <p class="status" id="catalogue-status">Loading from the database…</p>
+  <div class="table-wrap">
+    <table id="catalogue" hidden>
+      <thead><tr><th>Title</th><th>Author</th><th>Year</th><th>ISBN</th><th>Copies</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <footer id="footer"></footer>
+</main>
+
+<script>
+  // ---------------------------------------------------------------------------
+  // CONFIG: Supabase dashboard -> Project Settings -> API.
+  // The anon / publishable key is safe to put in a web page: Row Level
+  // Security decides what it can see. NEVER put the service_role key here.
+  // ---------------------------------------------------------------------------
+  const SUPABASE_URL      = "https://yairmsylxkzqrfkzyxht.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_E-24csBVrcr9tceU73RbQQ_fHgUigvO";
+  const FUNCTION_URL      = SUPABASE_URL + "/functions/v1/popular-books";
+
+  const $ = (id) => document.getElementById(id);
+
+  // Legacy anon keys are JWTs ("eyJ...") and go in both headers. Newer
+  // "sb_publishable_..." keys are not JWTs and only go in the apikey header.
+  function authHeaders() {
+    const h = { apikey: SUPABASE_ANON_KEY };
+    if (SUPABASE_ANON_KEY.startsWith("eyJ")) h.Authorization = "Bearer " + SUPABASE_ANON_KEY;
+    return h;
+  }
+
+  function showError(statusEl, message) {
+    statusEl.className = "error";
+    statusEl.textContent = message;
+  }
+
+  function cell(text, cls) {
+    const td = document.createElement("td");
+    td.textContent = text ?? "—";
+    if (cls) td.className = cls;
+    return td;
+  }
+
+  async function loadCatalogue() {
+    const status = $("catalogue-status");
+    try {
+      // Read straight from the books table through Supabase's REST API,
+      // exactly as any public visitor would (anon key, RLS applies).
+      const res = await fetch(
+        SUPABASE_URL + "/rest/v1/books?select=title,author,published_year,isbn,copies_total&order=title.asc",
+        { headers: authHeaders() }
+      );
+      if (!res.ok) throw new Error("HTTP " + res.status + ": " + (await res.text()));
+      const books = await res.json();
+
+      if (books.length === 0) {
+        showError(status, "The catalogue came back empty. If the books table has rows, Row Level Security is hiding them from the public (check the books_public_read policy).");
+        return;
+      }
+
+      const tbody = $("catalogue").querySelector("tbody");
+      tbody.replaceChildren(...books.map((b) => {
+        const tr = document.createElement("tr");
+        tr.append(cell(b.title), cell(b.author), cell(b.published_year, "num"), cell(b.isbn, "num"), cell(b.copies_total, "num"));
+        return tr;
+      }));
+      $("catalogue").hidden = false;
+      status.textContent = books.length + " books";
+    } catch (err) {
+      showError(status, "Could not load the catalogue. " + err.message);
+    }
+  }
+
+  async function loadPopular() {
+    const status = $("popular-status");
+    try {
+      const res = await fetch(FUNCTION_URL);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "HTTP " + res.status);
+
+      const books = body.books || [];
+      if (books.length === 0) {
+        status.textContent = "No loans recorded yet.";
+        return;
+      }
+
+      $("popular").replaceChildren(...books.map((b, i) => {
+        const li = document.createElement("li");
+        const rank = document.createElement("span"); rank.className = "rank"; rank.textContent = i + 1;
+        const info = document.createElement("div");
+        const t = document.createElement("div"); t.className = "book-title"; t.textContent = b.title;
+        const a = document.createElement("div"); a.className = "book-author"; a.textContent = b.author;
+        info.append(t, a);
+        const c = document.createElement("span"); c.className = "count";
+        c.textContent = b.borrow_count + (b.borrow_count === 1 ? " borrow" : " borrows");
+        li.append(rank, info, c);
+        return li;
+      }));
+      status.textContent = "Top " + books.length + " by number of loans";
+    } catch (err) {
+      showError(status, "Could not load popular books. " + err.message);
+    }
+  }
+
+  if (SUPABASE_URL.includes("YOUR-PROJECT-REF") || SUPABASE_ANON_KEY === "YOUR-ANON-KEY") {
+    showError($("catalogue-status"), "Set SUPABASE_URL and SUPABASE_ANON_KEY at the top of this file.");
+    showError($("popular-status"),   "Set SUPABASE_URL and SUPABASE_ANON_KEY at the top of this file.");
+  } else {
+    loadCatalogue();
+    loadPopular();
+    $("footer").textContent = "Loaded " + new Date().toLocaleString() + " from " + SUPABASE_URL;
+  }
+</script>
+</body>
+</html>

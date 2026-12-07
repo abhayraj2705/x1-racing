@@ -1,0 +1,6 @@
+# Only the setting this project needs. The reviewers will call the function
+# URL directly (curl / browser) without a Supabase JWT, so JWT verification
+# is turned off for this one public, read-only function. It returns only
+# aggregated, non-personal data.
+[functions.popular-books]
+verify_jwt = false
